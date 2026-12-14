@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Artificial Life — Petri Dish</title>
+<style>
+  :root { color-scheme: dark; font-family: system-ui, sans-serif; background: #05080c; color: #d7e8eb; }
+  body { margin: 0; min-height: 100dvh; }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: crosshair; }
+  canvas:focus-visible { outline: 2px solid #c5f8ee; outline-offset: -3px; }
+  header { position: fixed; top: clamp(16px, 4vw, 48px); left: clamp(16px, 4vw, 56px); pointer-events: none; }
+  h1 { margin: 0 0 6px; font-size: clamp(1.15rem, 3vw, 1.65rem); font-weight: 450; letter-spacing: .04em; }
+  p { margin: 0; font-size: .79rem; line-height: 1.45; color: #bbccd2; }
+  #instructions { margin-top: 6px; max-width: 290px; }
+  footer { position: fixed; inset: auto 0 max(12px,env(safe-area-inset-bottom)); display: flex; flex-wrap: wrap; justify-content: center; gap: 7px; padding: 0 10px; pointer-events: none; }
+  .controls { display: flex; gap: 2px; padding: 3px; border: 1px solid #38505a; border-radius: 9px; background: #071014f2; pointer-events: auto; }
+  button, select { font: inherit; font-size: .8rem; color: inherit; background: #0c171c; border: 1px solid transparent; border-radius: 5px; padding: 6px 9px; min-height: 44px; min-width: 44px; cursor: pointer; }
+  button:hover, select:hover { background: #172a33; }
+  button[aria-pressed="true"] { border-color: #53787d; background: #193137; color: #e4faf5; }
+  button:focus-visible, select:focus-visible { outline: 2px solid #c5f8ee; outline-offset: -2px; }
+  #message { position: fixed; top: 50%; left: 50%; translate: -50% -50%; width: min(85%, 28rem); text-align: center; }
+  body.clean header, body.clean .controls:not(:last-child) { display: none; }
+  body.clean .controls:last-child { background: transparent; border-color: transparent; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<canvas tabindex="0" aria-label="Interactive Petri dish" aria-describedby="instructions"></canvas>
+<header>
+  <h1>Artificial Life</h1>
+  <p id="readout"></p>
+  <p id="instructions">Click or tap to feed. Drag to pan. Scroll or pinch to zoom. With the dish focused, use Enter to apply the selected tool at the center.</p>
+</header>
+<p id="message" role="status">Starting WebGPU…</p>
+<footer hidden>
+  <div class="controls" role="group" aria-label="Culture tools">
+    <button id="feed" type="button" aria-pressed="true">Feed</button>
+    <button id="seed" type="button" aria-pressed="false">Add cells</button>
+  </div>
+  <div class="controls" role="group" aria-label="Simulation time">
+    <button id="pause" type="button">Pause</button>
+    <select id="speed" aria-label="Simulation speed">
+      <option value="1">1×</option><option value="4">4×</option><option value="16">16×</option>
+    </select>
+  </div>
+  <div class="controls" role="group" aria-label="Microscope">
+    <button id="zoom-out" type="button" aria-label="Zoom out">−</button>
+    <button id="zoom-in" type="button" aria-label="Zoom in">+</button>
+    <button id="fit" type="button">Fit dish</button>
+  </div>
+  <div class="controls">
+    <button id="view" type="button" title="Press H to toggle">Clean view</button>
+  </div>
+</footer>
+<script type="module" src="./study.js"></script>
+</body>
+</html>
