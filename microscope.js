@@ -1,5 +1,5 @@
 export function createMicroscope(canvas, changed, place) {
-  const camera = { x: 0, y: 0, zoom: 1 };
+  const camera = { x: 0, y: 0, zoom: 1, maxZoom: 12 };
   const pointers = new Map();
   let dragged = false;
 
@@ -18,7 +18,7 @@ export function createMicroscope(canvas, changed, place) {
 
   function magnify(factor, from = [0, 0], to = from) {
     const previous = camera.zoom;
-    camera.zoom = Math.max(1, Math.min(12, previous * factor));
+    camera.zoom = Math.max(1, Math.min(camera.maxZoom, previous * factor));
     camera.x += from[0] / previous - to[0] / camera.zoom;
     camera.y += from[1] / previous - to[1] / camera.zoom;
     clampCenter();

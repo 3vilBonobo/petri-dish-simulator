@@ -14,7 +14,7 @@
   p { margin: 0; font-size: .79rem; line-height: 1.45; color: #bbccd2; }
   #instructions { margin-top: 6px; max-width: 290px; }
   footer { position: fixed; inset: auto 0 max(12px,env(safe-area-inset-bottom)); display: flex; flex-wrap: wrap; justify-content: center; gap: 7px; padding: 0 10px; pointer-events: none; }
-  .controls { display: flex; gap: 2px; padding: 3px; border: 1px solid #38505a; border-radius: 9px; background: #071014f2; pointer-events: auto; }
+  .controls { display: flex; gap: 2px; padding: 3px; flex-wrap: wrap; justify-content: center; border: 1px solid #38505a; border-radius: 9px; background: #071014f2; pointer-events: auto; }
   button, select { font: inherit; font-size: .8rem; color: inherit; background: #0c171c; border: 1px solid transparent; border-radius: 5px; padding: 6px 9px; min-height: 44px; min-width: 44px; cursor: pointer; }
   button:hover, select:hover { background: #172a33; }
   button[aria-pressed="true"] { border-color: #53787d; background: #193137; color: #e4faf5; }
@@ -37,6 +37,22 @@
   <div class="controls" role="group" aria-label="Culture tools">
     <button id="feed" type="button" aria-pressed="true">Feed</button>
     <button id="seed" type="button" aria-pressed="false">Add cells</button>
+    <select id="organism" aria-label="Dish specimen">
+      <optgroup label="Protists">
+        <option value="0">Amoeba</option><option value="1">Paramecium</option><option value="3">Stentor</option>
+        <option value="4">Vorticella</option><option value="7">Dictyostelium</option>
+        <option value="13">Foraminifer</option>
+      </optgroup>
+      <optgroup label="Algae">
+        <option value="2">Euglena</option><option value="5">Navicula</option><option value="6">Chlamydomonas</option><option value="12">Volvox</option>
+      </optgroup>
+      <optgroup label="Fungi">
+        <option value="8">Budding yeast</option><option value="9">Neurospora</option>
+      </optgroup>
+      <optgroup label="Microfauna"><option value="10">Water bear</option><option value="11">Rotifer</option></optgroup>
+    </select>
+    <button id="disturb" type="button" aria-pressed="false" hidden>Disturb</button>
+    <button id="lamp" hidden type="button" aria-pressed="true" title="Photosynthetic cultures grow under the lamp">Lamp</button>
   </div>
   <div class="controls" role="group" aria-label="Simulation time">
     <button id="pause" type="button">Pause</button>

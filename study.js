@@ -1,5 +1,5 @@
 import { shader } from './shader.js';
-import { CELL_LIMIT, FOOD_LIMIT, createCulture } from './culture.js';
+import { AMOEBA, DICTYOSTELIUM, STENTOR, VORTICELLA, TARDIGRADE, TARDIGRADE_INCUBATION, usesLamp, CELL_LIMIT, FOOD_LIMIT, ENGULF_TIME, DIGEST_TIME, createCulture } from './culture.js';
 import { createMicroscope } from './microscope.js';
 
 const canvas = document.querySelector('canvas');
@@ -10,10 +10,15 @@ const viewButton = document.querySelector('#view');
 const query = new URLSearchParams(location.search);
 const requestedSeed = Number(query.get('seed') ?? 27);
 const seed = Number.isFinite(requestedSeed) ? Math.abs(Math.trunc(requestedSeed)) % 10000 : 27;
-const culture = createCulture(seed);
+const dishes = new Map([[AMOEBA, createCulture(seed)]]);
+let culture = dishes.get(AMOEBA);
 const speed = document.querySelector('#speed');
 const feedButton = document.querySelector('#feed');
 const seedButton = document.querySelector('#seed');
+const organism = document.querySelector('#organism');
+const lampButton = document.querySelector('#lamp');
+const disturbButton = document.querySelector('#disturb');
+let lampOn = true;
 const instructions = document.querySelector('#instructions');
 const readout = document.querySelector('#readout');
 const stepSeconds = 1 / 60;
@@ -60,7 +65,8 @@ async function start() {
   if (errors.length) throw new Error(errors.map(({ lineNum, message }) => `Shader line ${lineNum}: ${message}`).join('\n'));
 
   const frameData = new Float32Array(8);
-  const instanceData = new Float32Array((CELL_LIMIT + FOOD_LIMIT) * 8);
+  const instanceStride = 12;
+  const instanceData = new Float32Array((CELL_LIMIT + FOOD_LIMIT) * instanceStride);
   const instances = device.createBuffer({ size: instanceData.byteLength, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
   const buffer = device.createBuffer({ size: frameData.byteLength, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
   const layout = device.createBindGroupLayout({
@@ -122,17 +128,38 @@ async function start() {
     tool = next;
     feedButton.setAttribute('aria-pressed', String(tool === 'feed'));
     seedButton.setAttribute('aria-pressed', String(tool === 'seed'));
-    instructions.textContent = (tool === 'feed' ? 'Click or tap to feed. ' : 'Click or tap to place a starter cell. ') + baseInstructions;
+    disturbButton.setAttribute('aria-pressed', String(tool === 'disturb'));
+    instructions.textContent = (tool === 'feed' ? (Number(organism.value) === TARDIGRADE ? 'Click or tap to add algae. ' : 'Click or tap to feed. ') : tool === 'disturb' ? 'Click or tap near a cell to disturb it. ' : `Click or tap to place ${organism.selectedOptions[0].textContent}. `) + baseInstructions;
   }
   function place(x, y) {
     if (Math.hypot(x, y) > 0.875) return;
     if (tool === 'feed') culture.addFood(x, y);
+    else if (tool === 'disturb') culture.disturb(x, y);
     else culture.addCell(x, y);
     needsFrame = true;
   }
   const { camera, magnify, fit } = createMicroscope(canvas, () => { needsFrame = true; }, place);
   feedButton.addEventListener('click', () => selectTool('feed'));
   seedButton.addEventListener('click', () => selectTool('seed'));
+  disturbButton.addEventListener('click', () => selectTool('disturb'));
+  organism.addEventListener('change', () => {
+    const kind = Number(organism.value);
+    if (!dishes.has(kind)) dishes.set(kind, createCulture(seed, kind));
+    culture = dishes.get(kind);
+    culture.illuminated = lampOn;
+    accumulator = 0;
+    lampButton.hidden = !usesLamp(kind);
+    disturbButton.hidden = kind !== STENTOR && kind !== VORTICELLA;
+    camera.maxZoom = [12,16,24,10,16,24,32,24,32,24,8,12,16,14][kind];
+    selectTool('feed');
+    fit();
+  });
+  lampButton.addEventListener('click', () => {
+    lampOn = !lampOn;
+    culture.illuminated = lampOn;
+    lampButton.setAttribute('aria-pressed', String(lampOn));
+    needsFrame = true;
+  });
   document.querySelector('#zoom-in').addEventListener('click', () => magnify(1.5));
   document.querySelector('#zoom-out').addEventListener('click', () => magnify(1 / 1.5));
   document.querySelector('#fit').addEventListener('click', fit);
@@ -192,22 +219,38 @@ async function start() {
     previousTime = now;
 
     if (!paused || needsFrame || resized) {
+      const waterBearDish = Number(organism.value) === TARDIGRADE;
+      const population = waterBearDish ? culture.cells.filter((cell) => cell.eggAge === undefined).length : culture.cells.length;
       const summary = [
-        `${culture.cells.length} ${culture.cells.length === 1 ? 'cell' : 'cells'}`,
-        `${culture.divisions} ${culture.divisions === 1 ? 'division' : 'divisions'}`,
+        waterBearDish ? `${population} ${population === 1 ? 'water bear' : 'water bears'}`
+                      : `${population} ${population === 1 ? 'cell' : 'cells'}`,
+        waterBearDish ? `${culture.clutches} ${culture.clutches === 1 ? 'clutch' : 'clutches'} laid · ${culture.hatches} hatched`
+                      : `${culture.divisions} ${culture.divisions === 1 ? 'division' : 'divisions'}`,
         `${Math.floor(culture.time)} s`,
         `${Number(camera.zoom.toFixed(1))}×`,
       ].join(' · ');
       if (readout.textContent !== summary) readout.textContent = summary;
-      frameData.set([width, height, culture.time, seed, camera.x, camera.y, camera.zoom, 0]);
+      frameData.set([width, height, culture.time, seed, camera.x, camera.y, camera.zoom, waterBearDish ? 2 : Number(!usesLamp(Number(organism.value)) || lampOn)]);
       let offset = 0;
       for (const cell of culture.cells) {
-        instanceData.set([cell.x, cell.y, cell.size, cell.phase, cell.heading, cell.split, cell.fade, 0], offset);
-        offset += 8;
+        const meal = cell.meal;
+        const amoeboid = cell.kind === AMOEBA || cell.kind === DICTYOSTELIUM;
+        const attached = cell.kind === STENTOR || cell.kind === VORTICELLA;
+        const capture = meal ? Math.min(1, meal.age / ENGULF_TIME) : 0;
+        const digestion = meal ? Math.max(0, (meal.age - ENGULF_TIME) / DIGEST_TIME) : 0;
+        instanceData.set([
+          cell.x, cell.y, cell.size, cell.phase,
+          cell.heading, cell.kind === TARDIGRADE ? (cell.molt ?? 0) / 2.4 : cell.split, cell.fade, cell.extension,
+          meal?.x ?? (attached ? cell.contraction : cell.extension),
+          amoeboid ? (meal?.y ?? 0) : cell.kind,
+          cell.eggAge !== undefined ? 1 + cell.eggAge / TARDIGRADE_INCUBATION : meal ? capture + digestion + 0.001 : Number(cell.settling > 0),
+          cell.kind === TARDIGRADE ? cell.stride : cell.stream,
+        ], offset);
+        offset += instanceStride;
       }
       for (const particle of culture.food) {
         instanceData.set([particle.x, particle.y, particle.size, particle.phase, 0, 0, 0, 0], offset);
-        offset += 8;
+        offset += instanceStride;
       }
       if (offset > 0) device.queue.writeBuffer(instances, 0, instanceData, 0, offset);
       device.queue.writeBuffer(buffer, 0, frameData);
