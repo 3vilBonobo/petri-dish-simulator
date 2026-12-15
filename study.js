@@ -138,7 +138,7 @@ async function start() {
     else culture.addCell(x, y);
     needsFrame = true;
   }
-  const { camera, magnify, fit } = createMicroscope(canvas, () => { needsFrame = true; }, place);
+  const { camera, zoomToward, fit } = createMicroscope(canvas, () => { needsFrame = true; }, place);
   feedButton.addEventListener('click', () => selectTool('feed'));
   seedButton.addEventListener('click', () => selectTool('seed'));
   disturbButton.addEventListener('click', () => selectTool('disturb'));
@@ -160,8 +160,21 @@ async function start() {
     lampButton.setAttribute('aria-pressed', String(lampOn));
     needsFrame = true;
   });
-  document.querySelector('#zoom-in').addEventListener('click', () => magnify(1.5));
-  document.querySelector('#zoom-out').addEventListener('click', () => magnify(1 / 1.5));
+  document.querySelector('#zoom-in').addEventListener('click', () => {
+    let specimen;
+    let nearest = Infinity;
+    if (camera.zoom === 1) {
+      for (const cell of culture.cells) {
+        const distance = Math.hypot(cell.x - camera.x, cell.y - camera.y);
+        if (cell.fade > 0 && distance < nearest) {
+          specimen = cell;
+          nearest = distance;
+        }
+      }
+    }
+    zoomToward(1.5, specimen);
+  });
+  document.querySelector('#zoom-out').addEventListener('click', () => zoomToward(1 / 1.5));
   document.querySelector('#fit').addEventListener('click', fit);
 
   let accumulator = 0;

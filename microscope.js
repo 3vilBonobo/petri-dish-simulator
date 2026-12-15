@@ -2,6 +2,7 @@ export function createMicroscope(canvas, changed, place) {
   const camera = { x: 0, y: 0, zoom: 1, maxZoom: 12 };
   const pointers = new Map();
   let dragged = false;
+  let zoomTarget;
 
   function screen(x, y) {
     const rect = canvas.getBoundingClientRect();
@@ -16,13 +17,24 @@ export function createMicroscope(canvas, changed, place) {
     camera.y *= ratio;
   }
 
-  function magnify(factor, from = [0, 0], to = from) {
-    const previous = camera.zoom;
-    camera.zoom = Math.max(1, Math.min(camera.maxZoom, previous * factor));
-    camera.x += from[0] / previous - to[0] / camera.zoom;
-    camera.y += from[1] / previous - to[1] / camera.zoom;
+  function setView(factor, x, y, to = [0, 0]) {
+    camera.zoom = Math.max(1, Math.min(camera.maxZoom, camera.zoom * factor));
+    camera.x = x - to[0] / camera.zoom;
+    camera.y = y - to[1] / camera.zoom;
     clampCenter();
     changed();
+  }
+
+  function magnify(factor, from = [0, 0], to = from) {
+    zoomTarget = undefined;
+    setView(factor, camera.x + from[0] / camera.zoom, camera.y + from[1] / camera.zoom, to);
+  }
+
+  function zoomToward(factor, specimen) {
+    if (camera.zoom === 1 && specimen) zoomTarget = { x: specimen.x, y: specimen.y };
+    const target = zoomTarget ?? camera;
+    setView(factor, target.x, target.y);
+    if (camera.zoom === 1) zoomTarget = undefined;
   }
 
   function apply(point = [0, 0]) {
@@ -71,6 +83,7 @@ export function createMicroscope(canvas, changed, place) {
   }
 
   function fit() {
+    zoomTarget = undefined;
     Object.assign(camera, { x: 0, y: 0, zoom: 1 });
     changed();
   }
@@ -86,5 +99,5 @@ export function createMicroscope(canvas, changed, place) {
     event.preventDefault();
   });
 
-  return { camera, magnify, fit };
+  return { camera, zoomToward, fit };
 }
